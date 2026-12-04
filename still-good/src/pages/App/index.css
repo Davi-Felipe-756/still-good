@@ -1,20 +1,36 @@
 #root {
   max-width: 1280px;
-  height: 852px;
+  min-height: 100vh;
   margin: 0 auto;
   text-align: center;
 }
-body{
-  background-color: var(--page-background)
+
+.app-home {
+  min-height: 100vh;
+  background-color: var(--page-background);
 }
 
 .logo {
-  height: 75%;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
 }
+
+.logo img {
+  display: block;
+  width: min(72vw, 420px);
+  height: auto;
+}
+
+.app-update-check {
+  margin: 18px 0 0;
+  color: var(--muted-text-color);
+  font-family: "DM Sans", "Trebuchet MS", sans-serif;
+  font-size: 14px;
+}
+
 @keyframes logo-spin {
   from {
     transform: rotate(0deg);

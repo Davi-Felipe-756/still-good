@@ -1,23 +1,69 @@
 .PWABadge-toast {
     position: fixed;
-    right: 0;
-    bottom: 0;
-    margin: 16px;
-    padding: 12px;
-    border: 1px solid #8885;
-    border-radius: 4px;
-    z-index: 1;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 1000;
+    display: grid;
+    gap: 16px;
+    width: min(360px, calc(100vw - 32px));
+    padding: 18px;
+    color: var(--text-color);
+    background: var(--warm-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
     text-align: left;
-    box-shadow: 3px 4px 5px 0 #8885;
-    background-color: white;
+    box-shadow: 0 12px 32px rgb(23 45 29 / 18%);
+    font-family: "DM Sans", "Trebuchet MS", sans-serif;
 }
-.PWABadge-toast-message {
-    margin-bottom: 8px;
+
+.PWABadge-message {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
 }
+
+.PWABadge-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
 .PWABadge-toast-button {
-    border: 1px solid #8885;
-    outline: none;
-    margin-right: 5px;
-    border-radius: 2px;
-    padding: 3px 10px;
+    min-height: 40px;
+    padding: 0 14px;
+    color: var(--text-color);
+    background: var(--surface-background);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.PWABadge-toast-button:hover {
+    transform: translateY(-1px);
+    background: var(--soft-green-surface);
+}
+
+.PWABadge-toast-button-primary {
+    color: #fffaf1;
+    background: var(--header-background);
+    border-color: var(--header-background);
+}
+
+.PWABadge-toast-button-primary:hover {
+    background: var(--nav-background);
+}
+
+.PWABadge-toast-button:focus-visible {
+    outline: 3px solid var(--theme-button-background);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .PWABadge-toast-button {
+        transition: none;
+    }
 }

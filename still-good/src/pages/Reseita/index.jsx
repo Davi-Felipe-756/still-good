@@ -1,64 +1,115 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import axios from 'axios'
 import { FaArrowLeft, FaClock, FaHeart, FaRegHeart, FaUtensils } from 'react-icons/fa'
 import BottomNav from '../../components/BottomNav/index.jsx'
+import dados from '../../services/db.json'
+import { montarReceitas, normalizarIngrediente } from '../../services/mealDb'
+import { traduzirReceita } from '../../services/translation'
+import { estaPertoDeVencer } from '../../services/foodUtils'
 import './index.css'
 
-const receitas = [
-    {
-        id: 'bolo-de-milho', nome: 'Bolo de milho', categoria: 'Para o café', tempo: '50 min',
-        imagem: 'https://static.itdg.com.br/images/640-360/446af21d3d276ba3a12fdc26f5e43227/252433-shutterstock-1989493415-1-.jpg',
-        ingredientes: ['2 xícaras de milho verde', '1 xícara de leite', '3 ovos', '1½ xícara de açúcar', '½ xícara de óleo', '1 xícara de fubá', '1 colher (sopa) de fermento'],
-        preparo: ['Preaqueça o forno a 180 °C e unte uma forma.', 'Bata no liquidificador o milho, o leite, os ovos, o açúcar e o óleo até ficar homogêneo.', 'Acrescente o fubá e bata rapidamente. Misture o fermento com uma espátula.', 'Despeje na forma e asse por cerca de 40 minutos, até dourar e passar no teste do palito.']
-    },
-    {
-        id: 'bolo-de-chocolate', nome: 'Bolo de chocolate', categoria: 'Doce favorito', tempo: '55 min',
-        imagem: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=1000&q=85',
-        ingredientes: ['2 xícaras de farinha de trigo', '1 xícara de açúcar', '¾ xícara de chocolate em pó', '2 ovos', '1 xícara de leite', '½ xícara de óleo', '1 colher (sopa) de fermento'],
-        preparo: ['Preaqueça o forno a 180 °C e unte uma forma.', 'Misture a farinha, o açúcar e o chocolate em uma tigela.', 'Junte os ovos, o leite e o óleo e mexa até obter uma massa lisa.', 'Incorpore o fermento delicadamente e asse por 35 a 40 minutos.']
-    },
-    {
-        id: 'pao-com-ovo', nome: 'Pão com ovo', categoria: 'Rápido e caseiro', tempo: '20 min',
-        imagem: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=1000&q=85',
-        ingredientes: ['1 xícara de flocão de milho', '½ xícara de água', '1 pitada de sal', '2 ovos', '1 colher (chá) de manteiga'],
-        preparo: ['Misture o flocão com a água e o sal. Deixe hidratar por 5 minutos.', 'Coloque a massa na cuscuzeira sem apertar e cozinhe no vapor por cerca de 10 minutos.', 'Aqueça a manteiga em uma frigideira e prepare os ovos como preferir.', 'Sirva o cuscuz ainda quente com os ovos por cima.']
-    },
-    {
-        id: 'crepioca', nome: 'Crepioca', categoria: 'Leve e prática', tempo: '10 min',
-        imagem: 'https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=1000&q=85',
-        ingredientes: ['1 ovo', '2 colheres (sopa) de goma de tapioca', '1 pitada de sal', 'Recheio a gosto'],
-        preparo: ['Bata o ovo com a goma de tapioca e o sal até ficar uniforme.', 'Aqueça uma frigideira antiaderente em fogo baixo.', 'Despeje a mistura e doure por cerca de 2 minutos de cada lado.', 'Adicione o recheio, dobre ao meio e sirva.']
-    },
-    {
-        id: 'pao-pizza', nome: 'Pão pizza', categoria: 'Para compartilhar', tempo: '1 h 30 min',
-        imagem: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Tasty_Pizza-Bread_-_49859086853.jpg/1280px-Tasty_Pizza-Bread_-_49859086853.jpg',
-        ingredientes: ['3 xícaras de farinha de trigo', '10 g de fermento biológico seco', '1 xícara de água morna', '1 colher (sopa) de açúcar', '1 colher (chá) de sal', '2 colheres (sopa) de azeite', '½ xícara de molho de tomate', '200 g de muçarela', 'Orégano a gosto'],
-        preparo: ['Misture o fermento, o açúcar e a água morna. Aguarde 5 minutos.', 'Acrescente a farinha, o sal e o azeite. Sove por cerca de 10 minutos, até a massa ficar lisa.', 'Cubra e deixe crescer por aproximadamente 1 hora, até dobrar de volume.', 'Abra a massa em uma assadeira, espalhe o molho e cubra com a muçarela e o orégano.', 'Asse em forno preaquecido a 200 °C por 20 a 25 minutos, até dourar.']
-    },
-    {
-        id: 'batata-frita', nome: 'Batata frita', categoria: 'Acompanhamento', tempo: '35 min',
-        imagem: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=1000&q=85',
-        ingredientes: ['4 batatas médias', 'Óleo para fritar', 'Sal a gosto'],
-        preparo: ['Descasque as batatas e corte em palitos de tamanho parecido.', 'Deixe de molho em água fria por 15 minutos e seque muito bem.', 'Frite em pequenas porções em óleo quente até ficarem douradas.', 'Escorra em papel-toalha e tempere com sal enquanto ainda estiverem quentes.']
-    },
-    {
-        id: 'pao-caseiro', nome: 'Pão caseiro', categoria: 'Para o café', tempo: '2 h',
-        imagem: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1000&q=85',
-        ingredientes: ['500 g de farinha de trigo', '10 g de fermento biológico seco', '300 ml de água morna', '2 colheres (sopa) de açúcar', '1 colher (chá) de sal', '2 colheres (sopa) de óleo'],
-        preparo: ['Misture o fermento, o açúcar e a água morna. Aguarde 5 minutos.', 'Junte a farinha, o sal e o óleo e sove até obter uma massa lisa.', 'Cubra e deixe crescer por cerca de 1 hora.', 'Modele o pão e asse em forno preaquecido a 180 °C por 35 a 40 minutos.']
-    },
-    {
-        id: 'pizza', nome: 'Pizza', categoria: 'Para compartilhar', tempo: '1 h 20 min',
-        imagem: 'https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=1000&q=85',
-        ingredientes: ['2 xícaras de farinha de trigo', '1 colher (chá) de fermento biológico seco', '¾ xícara de água morna', '1 colher (sopa) de azeite', '½ xícara de molho de tomate', '200 g de muçarela', 'Orégano a gosto'],
-        preparo: ['Misture a farinha, o fermento, a água e o azeite até formar uma massa.', 'Sove por 5 minutos e deixe descansar por 40 minutos.', 'Abra a massa, espalhe o molho e cubra com a muçarela e o orégano.', 'Asse em forno preaquecido a 220 °C por 15 a 20 minutos.']
+const usuarios = Array.isArray(dados.usuarios)
+    ? dados.usuarios
+    : [
+        { ...dados.usuario, alimentos: dados.alimentos ?? [] },
+        { ...dados.usuario2, alimentos: dados.alimentos2 ?? [] }
+      ].filter(Boolean)
+
+function aguardar(ms, signal) {
+    return new Promise((resolve) => {
+        let timer
+        const concluir = () => {
+            clearTimeout(timer)
+            signal.removeEventListener('abort', concluir)
+            resolve()
+        }
+
+        timer = setTimeout(concluir, ms)
+        signal.addEventListener('abort', concluir, { once: true })
+        if (signal.aborted) concluir()
+    })
+}
+
+function falhaTemporaria(erro) {
+    return axios.isAxiosError(erro) &&
+        (!erro.response ||
+            erro.response.status === 408 ||
+            erro.response.status === 429 ||
+            erro.response.status >= 500)
+}
+
+function tempoAteRepetir(erro, tentativas) {
+    if (axios.isAxiosError(erro)) {
+        const retryAfter = erro.response?.headers?.['retry-after']
+        const segundos = Number(retryAfter)
+
+        if (retryAfter && Number.isFinite(segundos)) {
+            return Math.max(0, segundos * 1000)
+        }
+
+        const dataRetryAfter = Date.parse(retryAfter)
+        if (retryAfter && Number.isFinite(dataRetryAfter)) {
+            return Math.max(0, dataRetryAfter - Date.now())
+        }
     }
-]
+
+    return Math.min(1000 * (2 ** tentativas), 30000)
+}
+
+function adaptarReceita({ receita, ingredientesCorrespondentes }, alimentos) {
+    const ingredientes = []
+    const nomesDisponiveis = new Set(
+        alimentos.map((alimento) => normalizarIngrediente(alimento.nome ?? ''))
+    )
+    const nomesPertoDeVencer = new Set(
+        alimentos
+            .filter((alimento) => estaPertoDeVencer(alimento.validade))
+            .map((alimento) => normalizarIngrediente(alimento.nome ?? ''))
+    )
+
+    for (let i = 1; i <= 20; i++) {
+        const nome = receita[`strIngredient${i}`]
+        const quantidade = receita[`strMeasure${i}`]
+
+        if (nome?.trim()) {
+            const nomeNormalizado = normalizarIngrediente(nome)
+            ingredientes.push({
+                nome,
+                quantidade: quantidade?.trim() || '',
+                possui: nomesDisponiveis.has(nomeNormalizado),
+                pertoDeVencer: nomesDisponiveis.has(nomeNormalizado) &&
+                    nomesPertoDeVencer.has(nomeNormalizado),
+            })
+        }
+    }
+
+    return {
+        id: receita.idMeal,
+        nome: receita.strMeal,
+        categoria: receita.strCategory || 'Receita',
+        tempo: 'Tempo não informado',
+        imagem: receita.strMealThumb,
+        ingredientesCorrespondentes,
+        totalIngredientes: new Set(
+            ingredientes.map((ingrediente) => normalizarIngrediente(ingrediente.nome))
+        ).size,
+        ingredientesPertoDeVencer: new Set(
+            ingredientes
+                .filter((ingrediente) => ingrediente.pertoDeVencer)
+                .map((ingrediente) => normalizarIngrediente(ingrediente.nome))
+        ).size,
+        ingredientes,
+        preparo: receita.strInstructions
+            ? receita.strInstructions.split(/\r?\n/).filter(Boolean)
+            : [],
+    }
+}
 
 export default function Receitas() {
     const { id } = useParams()
     const navigate = useNavigate()
-    const usuarioId = localStorage.getItem('usuarioLogadoId') || 'visitante'
+    const usuarioId = localStorage.getItem('usuarioLogadoId') || usuarios[0]?.id || 'visitante'
     const chaveFavoritas = `still-good-favoritas:${usuarioId}`
     const [favoritas, setFavoritas] = useState(() => {
         try {
@@ -71,7 +122,134 @@ export default function Receitas() {
     const [categoriaAtiva, setCategoriaAtiva] = useState('Todas')
     const [categoriasAbertas, setCategoriasAbertas] = useState(false)
     const [receitaImproviso, setReceitaImproviso] = useState(null)
-    const receita = receitas.find((item) => item.id === id)
+    const [receitas, setReceitas] = useState([])
+    const [carregando, setCarregando] = useState(true)
+    const [falha, setFalha] = useState('')
+    const [semAlimentos, setSemAlimentos] = useState(false)
+    const [classificacao, setClassificacao] = useState('disponiveis')
+    const [traducao, setTraducao] = useState(null)
+    const [traduzindo, setTraduzindo] = useState(false)
+    const [falhaTraducao, setFalhaTraducao] = useState('')
+    const [tentativaTraducao, setTentativaTraducao] = useState(0)
+
+    useEffect(() => {
+        let ativo = true
+        const controller = new AbortController()
+
+        async function carregarReceitas() {
+            setCarregando(true)
+            setFalha('')
+            setSemAlimentos(false)
+
+            let alimentos
+            try {
+                const chaveAlimentos = `still-good-alimentos-${usuarioId}`
+                alimentos = JSON.parse(
+                    localStorage.getItem(chaveAlimentos) || '[]'
+                )
+                if (!Array.isArray(alimentos)) {
+                    throw new TypeError('A lista de alimentos armazenada é inválida.')
+                }
+            } catch (erro) {
+                console.error(erro)
+                if (ativo) {
+                    setFalha('permanente')
+                    setCarregando(false)
+                }
+                return
+            }
+
+            if (!alimentos.length) {
+                if (ativo) {
+                    setReceitas([])
+                    setSemAlimentos(true)
+                    setCarregando(false)
+                }
+                return
+            }
+
+            let tentativas = 0
+            while (ativo) {
+                const tentativaController = new AbortController()
+                const cancelarTentativa = () => tentativaController.abort()
+                controller.signal.addEventListener('abort', cancelarTentativa, { once: true })
+
+                try {
+                    const resultado = await montarReceitas(alimentos, {
+                        signal: tentativaController.signal,
+                    })
+
+                    if (ativo) {
+                        setReceitas(resultado.map((item) => adaptarReceita(item, alimentos)))
+                        setFalha('')
+                        setCarregando(false)
+                    }
+                    return
+                } catch (erro) {
+                    tentativaController.abort()
+                    if (!ativo || controller.signal.aborted) return
+
+                    console.error(erro)
+                    if (!falhaTemporaria(erro)) {
+                        setFalha('permanente')
+                        setCarregando(false)
+                        return
+                    }
+
+                    setFalha('reconectando')
+                    const atraso = tempoAteRepetir(erro, tentativas)
+                    await aguardar(atraso, controller.signal)
+                    tentativas += 1
+                } finally {
+                    controller.signal.removeEventListener('abort', cancelarTentativa)
+                }
+            }
+        }
+
+        carregarReceitas()
+
+        return () => {
+            ativo = false
+            controller.abort()
+        }
+    }, [usuarioId])
+
+    const receitaSelecionada = id
+        ? receitas.find((item) => item.id === id)
+        : null
+
+    useEffect(() => {
+        if (!receitaSelecionada) return
+
+        let ativo = true
+        setTraduzindo(true)
+        setFalhaTraducao('')
+
+        traduzirReceita({
+            id: receitaSelecionada.id,
+            nome: receitaSelecionada.nome,
+            categoria: receitaSelecionada.categoria,
+            ingredientes: receitaSelecionada.ingredientes.map((item) => item.nome),
+            preparo: receitaSelecionada.preparo,
+        })
+            .then((conteudo) => {
+                if (ativo) setTraducao({ id: receitaSelecionada.id, conteudo })
+            })
+            .catch((erro) => {
+                if (!ativo) return
+                if (!axios.isCancel(erro)) {
+                    console.error('Não foi possível traduzir a receita.', erro)
+                    setFalhaTraducao('Não foi possível traduzir a receita agora.')
+                }
+            })
+            .finally(() => {
+                if (ativo) setTraduzindo(false)
+            })
+
+        return () => {
+            ativo = false
+        }
+    }, [receitaSelecionada, tentativaTraducao])
 
     useEffect(() => {
         localStorage.setItem(chaveFavoritas, JSON.stringify(favoritas))
@@ -91,8 +269,49 @@ export default function Receitas() {
         }
     }
 
-    if (id) {
-        if (!receita) {
+    const receitasOrdenadas = [...receitas].sort((a, b) => {
+        if (classificacao === 'vencimento') {
+            return b.ingredientesPertoDeVencer - a.ingredientesPertoDeVencer ||
+                b.ingredientesCorrespondentes - a.ingredientesCorrespondentes ||
+                a.nome.localeCompare(b.nome, 'pt-BR')
+        }
+
+        return b.ingredientesCorrespondentes - a.ingredientesCorrespondentes ||
+            a.nome.localeCompare(b.nome, 'pt-BR')
+    })
+    const receitasVisiveis = categoriaAtiva === 'Favoritas'
+        ? receitasOrdenadas.filter((item) => favoritas.includes(item.id))
+        : categoriaAtiva === 'Improviso'
+            ? (receitaImproviso ? [receitaImproviso] : [])
+            : receitasOrdenadas
+
+  if (id) {
+    if (carregando) {
+        return (
+            <main className="recipes-page">
+                <p role="status">
+                    {falha === 'reconectando'
+                        ? 'Falha de conexão. Tentando buscar receitas novamente...'
+                        : 'Carregando receita...'}
+                </p>
+            </main>
+        )
+    }
+
+    if (falha === 'permanente') {
+        return (
+            <main className="recipes-page recipes-not-found">
+                <button className="recipe-back" type="button" onClick={() => navigate('/receitas')}>
+                    <FaArrowLeft aria-hidden="true" /> Voltar às receitas
+                </button>
+                <p role="alert">Não foi possível carregar as receitas. Verifique os dados e tente novamente.</p>
+            </main>
+        )
+    }
+
+    const receita = receitaSelecionada
+
+    if (!receita) {
             return (
                 <main className="recipes-page recipes-not-found">
                     <button className="recipe-back" type="button" onClick={() => navigate('/receitas')}>
@@ -103,6 +322,10 @@ export default function Receitas() {
             )
         }
 
+        const traducaoAtiva = traducao?.id === receita.id
+            ? traducao.conteudo
+            : null
+
         return (
             <main className="recipes-page">
                 <div className="recipe-detail-shell">
@@ -112,8 +335,23 @@ export default function Receitas() {
                     <article className="recipe-detail">
                         <img className="recipe-detail-image" src={receita.imagem} alt={receita.nome} />
                         <div className="recipe-detail-content">
-                            <span className="recipe-kicker">{receita.categoria}</span>
-                            <h1>{receita.nome}</h1>
+                            <span className="recipe-kicker">{traducaoAtiva?.categoria || receita.categoria}</span>
+                            <span className="recipe-match-count">
+                                {receita.ingredientesCorrespondentes}{' '}
+                                {receita.ingredientesCorrespondentes === 1
+                                    ? 'ingrediente da sua lista'
+                                    : 'ingredientes da sua lista'}
+                            </span>
+                            <h1>{traducaoAtiva?.nome || receita.nome}</h1>
+                            {traduzindo && <p className="recipe-translation-status" role="status">Traduzindo receita...</p>}
+                            {falhaTraducao && (
+                                <p className="recipe-translation-error" role="alert">
+                                    {falhaTraducao}{' '}
+                                    <button type="button" onClick={() => setTentativaTraducao((tentativa) => tentativa + 1)}>
+                                        Tentar novamente
+                                    </button>
+                                </p>
+                            )}
                             <button
                                 className={`recipe-favorite recipe-detail-favorite${favoritas.includes(receita.id) ? ' is-favorite' : ''}`}
                                 type="button"
@@ -127,11 +365,26 @@ export default function Receitas() {
                             <p className="recipe-time"><FaClock aria-hidden="true" /> Preparo aproximado: {receita.tempo}</p>
                             <section className="recipe-section">
                                 <h2>Ingredientes</h2>
-                                <ul>{receita.ingredientes.map((ingrediente) => <li key={ingrediente}>{ingrediente}</li>)}</ul>
+                                <p className="recipe-ingredient-legend" aria-label="Legenda dos ingredientes">
+                                    <span><span className="is-owned" aria-hidden="true">✓</span> Você possui</span>
+                                    <span><span className="is-missing" aria-hidden="true">×</span> Faltante</span>
+                                </p>
+                                <ul className="recipe-ingredient-list">
+                                    {receita.ingredientes.map((ingrediente, index) => (
+                                        <li className={`recipe-ingredient ${ingrediente.possui ? 'is-owned' : 'is-missing'}`} key={`${ingrediente.nome}-${index}`}>
+                                            <span className="recipe-ingredient-status" aria-label={ingrediente.possui ? 'Você possui este ingrediente' : 'Ingrediente faltante'}>
+                                                {ingrediente.possui ? '✓' : '×'}
+                                            </span>
+                                            <span>
+                                                {[ingrediente.quantidade, traducaoAtiva?.ingredientes[index] || ingrediente.nome].filter(Boolean).join(' ')}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
                             </section>
                             <section className="recipe-section">
                                 <h2>Modo de preparo</h2>
-                                <ol>{receita.preparo.map((passo) => <li key={passo}>{passo}</li>)}</ol>
+                                <ol>{receita.preparo.map((passo, index) => <li key={`${passo}-${index}`}>{traducaoAtiva?.preparo[index] || passo}</li>)}</ol>
                             </section>
                         </div>
                     </article>
@@ -174,16 +427,25 @@ export default function Receitas() {
                         </div>
                     )}
                 </div>
+                <label className="recipe-sort-control">
+                    Ordenar receitas
+                    <select value={classificacao} onChange={(event) => setClassificacao(event.target.value)}>
+                        <option value="disponiveis">Mais ingredientes disponíveis</option>
+                        <option value="vencimento">Mais ingredientes perto do vencimento</option>
+                    </select>
+                </label>
                 {categoriaAtiva === 'Improviso' && receitaImproviso && (
                     <p className="recipe-improvise-message" aria-live="polite">Que tal preparar {receitaImproviso.nome}?</p>
                 )}
                 <section className="recipe-grid" aria-label={`Lista de receitas: ${categoriaAtiva}`}>
-                    {(categoriaAtiva === 'Favoritas'
-                        ? receitas.filter((item) => favoritas.includes(item.id))
-                        : categoriaAtiva === 'Improviso'
-                            ? (receitaImproviso ? [receitaImproviso] : [])
-                            : receitas
-                    ).map((item, index) => (
+                    {carregando && (
+                        <p role="status">
+                            {falha === 'reconectando'
+                                ? 'Falha de conexão. Tentando buscar receitas novamente...'
+                                : 'Buscando receitas...'}
+                        </p>
+                    )}
+                    {receitasVisiveis.map((item, index) => (
                         <article className="recipe-card" key={item.id} style={{ '--card-order': index }}>
                             <Link className="recipe-card-link" to={`/receitas/${item.id}`}>
                                 <div className="recipe-card-image-wrap">
@@ -192,6 +454,15 @@ export default function Receitas() {
                                 </div>
                                 <div className="recipe-card-info">
                                     <span>{item.categoria}</span>
+                                    <span className="recipe-match-count">
+                                        {item.ingredientesCorrespondentes} disponíveis ·{' '}
+                                        {item.totalIngredientes - item.ingredientesCorrespondentes} faltantes
+                                    </span>
+                                    {item.ingredientesPertoDeVencer > 0 && (
+                                        <span className="recipe-expiry-count">
+                                            {item.ingredientesPertoDeVencer} perto do vencimento
+                                        </span>
+                                    )}
                                     <h2>{item.nome}</h2>
                                     <span className="recipe-card-action">Ver receita <span aria-hidden="true">↗</span></span>
                                 </div>
@@ -209,6 +480,18 @@ export default function Receitas() {
                     ))}
                     {categoriaAtiva === 'Favoritas' && favoritas.length === 0 && (
                         <p className="recipe-empty-state">Você ainda não adicionou receitas aos favoritos.</p>
+                    )}
+                    {falha === 'permanente' && (
+                        <p className="recipe-empty-state" role="alert">
+                            Não foi possível carregar as receitas. Verifique os dados e recarregue a página.
+                        </p>
+                    )}
+                    {!carregando && !falha && receitas.length === 0 && (
+                        <p className="recipe-empty-state">
+                            {semAlimentos
+                                ? 'Adicione alimentos à sua lista para encontrar receitas.'
+                                : 'Não encontramos receitas para os alimentos cadastrados.'}
+                        </p>
                     )}
                 </section>
             </main>

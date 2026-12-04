@@ -1,51 +1,62 @@
 import './index.css'
 
+import { useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
-function PWABadge() {
-  // periodic sync is disabled, change the value to enable it, the period is in milliseconds
-// You can remove onRegisteredSW callback and registerPeriodicSync function
-  const period = 0
+function PWABadge({ onCheckComplete, onDismiss }) {
+  const checkCompleted = useRef(false)
+  const [updateAvailable, setUpdateAvailable] = useState(false)
+
+  function completeCheck(hasUpdate) {
+    if (checkCompleted.current) return
+    checkCompleted.current = true
+
+    if (hasUpdate) setUpdateAvailable(true)
+    onCheckComplete?.(hasUpdate)
+  }
 
   const {
-    
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
-    onRegisteredSW(swUrl, r) {
-      if (period <= 0) return
-      if (r?.active?.state === 'activated') {
-        registerPeriodicSync(period, swUrl, r)
+    onNeedRefresh() {
+      completeCheck(true)
+    },
+    onRegisteredSW(_swUrl, registration) {
+      if (!registration) {
+        completeCheck(false)
+        return
       }
-      else if (r?.installing) {
-        r.installing.addEventListener('statechange', (e) => {
-          /** @type {ServiceWorker} */
-          const sw = e.target
-          if (sw.state === 'activated')
-            registerPeriodicSync(period, swUrl, r)
+
+      registration.update()
+        .then(() => completeCheck(Boolean(registration.waiting)))
+        .catch((error) => {
+          console.error('Não foi possível verificar atualizações do aplicativo.', error)
+          completeCheck(false)
         })
-      }
+    },
+    onRegisterError(error) {
+      console.error('Não foi possível registrar o service worker.', error)
+      completeCheck(false)
     },
   })
 
   function close() {
-    
     setNeedRefresh(false)
+    setUpdateAvailable(false)
+    onDismiss?.()
   }
 
   return (
-    <div className="PWABadge" role="alert" aria-labelledby="toast-message">
-      { (needRefresh)
-      && (
-        <div className="PWABadge-toast">
+    <div className="PWABadge" aria-live="polite">
+      {(needRefresh || updateAvailable) && (
+        <div className="PWABadge-toast" role="status" aria-labelledby="toast-message">
           <div className="PWABadge-message">
-            <span id="toast-message">New content available, click on reload button to update.</span>
-              
-              
+            <span id="toast-message">Há uma nova versão disponível.</span>
           </div>
           <div className="PWABadge-buttons">
-            <button className="PWABadge-toast-button" onClick={() => updateServiceWorker(true)}>Reload</button>
-            <button className="PWABadge-toast-button" onClick={() => close()}>Close</button>
+            <button className="PWABadge-toast-button PWABadge-toast-button-primary" type="button" onClick={() => updateServiceWorker(true)}>Atualizar</button>
+            <button className="PWABadge-toast-button" type="button" onClick={() => close()}>Depois</button>
           </div>
         </div>
       )}
@@ -54,29 +65,3 @@ function PWABadge() {
 }
 
 export default PWABadge
-
-/**
- * This function will register a periodic sync check every hour, you can modify the interval as needed.
- * @param period {number}
- * @param swUrl {string}
- * @param r {ServiceWorkerRegistration}
- */
-function registerPeriodicSync(period, swUrl, r) {
-  if (period <= 0) return
-
-  setInterval(async () => {
-    if ('onLine' in navigator && !navigator.onLine)
-      return
-
-    const resp = await fetch(swUrl, {
-      cache: 'no-store',
-      headers: {
-        'cache': 'no-store',
-        'cache-control': 'no-cache',
-      },
-    })
-
-    if (resp?.status === 200)
-      await r.update()
-  }, period)
-}

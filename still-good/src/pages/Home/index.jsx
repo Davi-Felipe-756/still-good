@@ -5,6 +5,8 @@ import Busca from '../../components/Busca/index.jsx'
 import Listaalimentos from '../../components/Lista-alimentos/index.jsx'
 import BottomNav from '../../components/BottomNav/index.jsx'
 import dados from '../../services/db.json'
+import { montarReceitas, normalizarIngrediente } from '../../services/mealDb'
+import { estaPertoDeVencer } from '../../services/foodUtils'
 import './index.css'
 
 const usuarios = Array.isArray(dados.usuarios)
@@ -15,25 +17,8 @@ const usuarios = Array.isArray(dados.usuarios)
       ].filter(Boolean)
 
 function buscarAlimentosPertoDeVencer(alimentos) {
-    const hoje = new Date()
-    const hojeEmUtc = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())
-
     return alimentos
-        .filter((alimento) => {
-            const partesData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(alimento.validade ?? '')
-            if (!partesData) return false
-
-            const [, ano, mes, dia] = partesData
-            const validadeEmUtc = Date.UTC(Number(ano), Number(mes) - 1, Number(dia))
-            const dataValidade = new Date(validadeEmUtc)
-            const dataValida =
-                dataValidade.getUTCFullYear() === Number(ano) &&
-                dataValidade.getUTCMonth() === Number(mes) - 1 &&
-                dataValidade.getUTCDate() === Number(dia)
-            const diasAteVencer = (validadeEmUtc - hojeEmUtc) / 86_400_000
-
-            return dataValida && diasAteVencer >= 0 && diasAteVencer <= 7
-        })
+        .filter((alimento) => estaPertoDeVencer(alimento.validade))
         .sort((alimentoA, alimentoB) => alimentoA.validade.localeCompare(alimentoB.validade))
 }
 
@@ -50,10 +35,24 @@ export default function Home() {
         const alimentosSalvos = localStorage.getItem(chaveAlimentos)
         return alimentosSalvos ? JSON.parse(alimentosSalvos) : alimentosIniciais
     })
+    const assinaturaIngredientes = JSON.stringify([...new Set(
+        alimentos
+            .map((alimento) => normalizarIngrediente(alimento.nome ?? ''))
+            .filter(Boolean)
+    )].sort())
 
     useEffect(() => {
         localStorage.setItem(chaveAlimentos, JSON.stringify(alimentos))
     }, [alimentos, chaveAlimentos])
+
+    useEffect(() => {
+        const ingredientes = JSON.parse(assinaturaIngredientes)
+        if (!ingredientes.length) return
+
+        montarReceitas(ingredientes.map((nome) => ({ nome }))).catch((erro) => {
+            console.error('Não foi possível pré-carregar as receitas.', erro)
+        })
+    }, [assinaturaIngredientes, usuarioLogadoId])
 
     useEffect(() => {
         if (!alimentoEmEdicao) return
