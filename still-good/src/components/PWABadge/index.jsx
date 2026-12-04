@@ -52,7 +52,9 @@ function PWABadge({ onCheckComplete, onDismiss }) {
       {(needRefresh || updateAvailable) && (
         <div className="PWABadge-toast" role="status" aria-labelledby="toast-message">
           <div className="PWABadge-message">
-            <span id="toast-message">Há uma nova versão disponível.</span>
+            <span id="toast-message">
+              Há uma nova versão disponível. Você pode atualizar agora ou continuar; esta tela seguirá para o login em 15 segundos.
+            </span>
           </div>
           <div className="PWABadge-buttons">
             <button className="PWABadge-toast-button PWABadge-toast-button-primary" type="button" onClick={() => updateServiceWorker(true)}>Atualizar</button>

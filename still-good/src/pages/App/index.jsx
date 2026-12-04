@@ -7,6 +7,17 @@ import logo from '../../../public/assets/still good.png'
 export default function App() {
   const navigate = useNavigate()
   const [verificandoAtualizacao, setVerificandoAtualizacao] = useState(true)
+  const [atualizacaoDisponivel, setAtualizacaoDisponivel] = useState(false)
+
+  useEffect(() => {
+    if (!atualizacaoDisponivel) return undefined
+
+    const timeout = window.setTimeout(() => {
+      navigate('/login', { replace: true })
+    }, 15000)
+
+    return () => window.clearTimeout(timeout)
+  }, [atualizacaoDisponivel, navigate])
 
   useEffect(() => {
     if (!verificandoAtualizacao) return undefined
@@ -22,7 +33,11 @@ export default function App() {
 
   function concluirVerificacao(temAtualizacao) {
     setVerificandoAtualizacao(false)
-    if (!temAtualizacao) navigate('/login', { replace: true })
+    if (temAtualizacao) {
+      setAtualizacaoDisponivel(true)
+    } else {
+      navigate('/login', { replace: true })
+    }
   }
 
   function continuarParaLogin() {
