@@ -2,24 +2,26 @@ import LoginHeader from '../../components/LoginHeader'
 import LoginInput from '../../components/LoginInput'
 import SocialLogin from '../../components/SocialLogin'
 import { FaUser, FaLock  } from "react-icons/fa";
+import { backend } from '../../services/backend'
 import './index.css'
 
-function authenticate(email, password) {
-    return email.trim() !== '' && password.trim() !== ''
-}
-
 export default function Cadastro() {
-    function handleSubmit(event) {
+    async function handleSubmit(event) {
         event.preventDefault()
 
         const formData = new FormData(event.currentTarget)
         const email = String(formData.get('email') ?? '')
         const password = String(formData.get('password') ?? '')
+        const nome = String(formData.get('nome') ?? '').trim()
+        const username = String(formData.get('username') ?? '').trim()
 
-        if (authenticate(email, password)) {
-            window.location.href = "/home";
-        } else{
-            console.log("erro login")
+        try {
+            const session = await backend.register({ nome, username, email, password })
+            localStorage.setItem('still-good-token', session.token)
+            localStorage.setItem('usuarioLogadoId', session.user.id)
+            window.location.href = '/home'
+        } catch (error) {
+            window.alert(error.message)
         }
     }
     return (
@@ -31,11 +33,28 @@ export default function Cadastro() {
 
                <form className="cadastro-form" onSubmit={handleSubmit}>
 
+<LoginInput
+    icon={FaUser}
+    type="text"
+    name="nome"
+    placeholder="Seu nome"
+    required
+/>
+
+<LoginInput
+    icon={FaUser}
+    type="text"
+    name="username"
+    placeholder="Nome de usuário"
+    required
+/>
+
    <LoginInput
     icon={FaUser}
     type="email"
     name="email"
     placeholder="Exemplo123@gmail.com"
+    required
 />
 
 <LoginInput
@@ -43,6 +62,7 @@ export default function Cadastro() {
     type="password"
     name="password"
     placeholder="********"
+    required
 />
 
     <a href="#" className="cadastro-forgot">

@@ -4,17 +4,10 @@ import Resumo from '../../components/Resumo/index.jsx'
 import Busca from '../../components/Busca/index.jsx'
 import Listaalimentos from '../../components/Lista-alimentos/index.jsx'
 import BottomNav from '../../components/BottomNav/index.jsx'
-import dados from '../../services/db.json'
 import { montarReceitas, normalizarIngrediente } from '../../services/mealDb'
 import { estaPertoDeVencer } from '../../services/foodUtils'
+import { backend } from '../../services/backend'
 import './index.css'
-
-const usuarios = Array.isArray(dados.usuarios)
-    ? dados.usuarios
-    : [
-        { ...dados.usuario, alimentos: dados.alimentos ?? [] },
-        { ...dados.usuario2, alimentos: dados.alimentos2 ?? [] }
-      ].filter(Boolean)
 
 function buscarAlimentosPertoDeVencer(alimentos) {
     return alimentos
@@ -26,15 +19,10 @@ export default function Home() {
     const [busca, setBusca] = useState('')
     const [formAberto, setFormAberto] = useState(false)
     const [alimentoEmEdicao, setAlimentoEmEdicao] = useState(null)
-
-    const usuarioLogadoId = localStorage.getItem('usuarioLogadoId') || usuarios[0]?.id
-    const usuarioAtual = usuarios.find((usuario) => usuario.id === usuarioLogadoId) || usuarios[0]
-    const alimentosIniciais = usuarioAtual?.alimentos ?? dados.alimentos ?? []
-    const chaveAlimentos = `still-good-alimentos-${usuarioAtual?.id}`
-    const [alimentos, setAlimentos] = useState(() => {
-        const alimentosSalvos = localStorage.getItem(chaveAlimentos)
-        return alimentosSalvos ? JSON.parse(alimentosSalvos) : alimentosIniciais
-    })
+    const [usuarioAtual, setUsuarioAtual] = useState(null)
+    const [alimentos, setAlimentos] = useState([])
+    const [carregando, setCarregando] = useState(true)
+    const usuarioLogadoId = localStorage.getItem('usuarioLogadoId')
     const assinaturaIngredientes = JSON.stringify([...new Set(
         alimentos
             .map((alimento) => normalizarIngrediente(alimento.nome ?? ''))
@@ -42,8 +30,27 @@ export default function Home() {
     )].sort())
 
     useEffect(() => {
-        localStorage.setItem(chaveAlimentos, JSON.stringify(alimentos))
-    }, [alimentos, chaveAlimentos])
+        if (!usuarioLogadoId) {
+            window.location.href = '/login'
+            return
+        }
+
+        Promise.all([
+            backend.getProfile(usuarioLogadoId),
+            backend.getFoods(usuarioLogadoId),
+        ])
+            .then(([profile, foods]) => {
+                setUsuarioAtual(profile)
+                setAlimentos(foods)
+            })
+            .catch((error) => {
+                window.alert(error.message)
+                if (error.message === 'Não autorizado.') {
+                    window.location.href = '/login'
+                }
+            })
+            .finally(() => setCarregando(false))
+    }, [usuarioLogadoId])
 
     useEffect(() => {
         const ingredientes = JSON.parse(assinaturaIngredientes)
@@ -65,26 +72,31 @@ export default function Home() {
         return () => window.removeEventListener('keydown', fecharComEscape)
     }, [alimentoEmEdicao])
 
-    function adicionarAlimento(event) {
+    async function adicionarAlimento(event) {
         event.preventDefault()
         const formData = new FormData(event.currentTarget)
         const nome = formData.get('nome').trim()
-
-        setAlimentos((atuais) => [
-            ...atuais,
-            {
-                id: `alimento-${Date.now()}`,
+        try {
+            const food = await backend.createFood(usuarioLogadoId, {
                 nome,
                 local: formData.get('local'),
-                validade: formData.get('validade')
-            }
-        ])
-        event.currentTarget.reset()
-        setFormAberto(false)
+                validade: formData.get('validade'),
+            })
+            setAlimentos((atuais) => [...atuais, food])
+            event.currentTarget.reset()
+            setFormAberto(false)
+        } catch (error) {
+            window.alert(error.message)
+        }
     }
 
-    function removerAlimento(id) {
-        setAlimentos((atuais) => atuais.filter((alimento) => alimento.id !== id))
+    async function removerAlimento(id) {
+        try {
+            await backend.removeFood(usuarioLogadoId, id)
+            setAlimentos((atuais) => atuais.filter((alimento) => alimento.id !== id))
+        } catch (error) {
+            window.alert(error.message)
+        }
     }
 
     function iniciarEdicao(alimento) {
@@ -92,23 +104,26 @@ export default function Home() {
         setAlimentoEmEdicao(alimento)
     }
 
-    function editarAlimento(event) {
+    async function editarAlimento(event) {
         event.preventDefault()
         const formData = new FormData(event.currentTarget)
-
-        setAlimentos((atuais) =>
-            atuais.map((alimento) =>
-                alimento.id === alimentoEmEdicao.id
-                    ? {
-                        ...alimento,
-                        nome: formData.get('nome').trim(),
-                        local: formData.get('local'),
-                        validade: formData.get('validade')
-                    }
-                    : alimento
+        try {
+            const food = await backend.updateFood(usuarioLogadoId, alimentoEmEdicao.id, {
+                nome: formData.get('nome').trim(),
+                local: formData.get('local'),
+                validade: formData.get('validade'),
+            })
+            setAlimentos((atuais) =>
+                atuais.map((alimento) => alimento.id === food.id ? food : alimento)
             )
-        )
-        setAlimentoEmEdicao(null)
+            setAlimentoEmEdicao(null)
+        } catch (error) {
+            window.alert(error.message)
+        }
+    }
+
+    if (carregando) {
+        return <div className="home">Carregando...</div>
     }
 
     if (!usuarioAtual) {

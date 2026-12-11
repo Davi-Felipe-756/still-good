@@ -1,48 +1,24 @@
 import { FaUser, FaLock } from "react-icons/fa";
 import LoginInput from '../LoginInput'
-import dados from '../../services/db.json'
+import { backend } from '../../services/backend'
 import './index.css'
 
-function authenticate(email, password) {
-    const contas = Array.isArray(dados.usuarios)
-        ? dados.usuarios
-        : [dados.usuario, dados.usuario2].filter(Boolean)
-
-    return contas.some((conta) => {
-        const emailValido = String(conta.email ?? '').trim().toLowerCase() === String(email ?? '').trim().toLowerCase()
-        const senhaValida = String(conta.senha ?? '').trim() === String(password ?? '').trim()
-        return emailValido && senhaValida
-    })
-}
-
 export default function LoginForm() {
-    function handleSubmit(event) {
+    async function handleSubmit(event) {
         event.preventDefault()
 
         const formData = new FormData(event.currentTarget)
         const email = String(formData.get('email') ?? '')
         const password = String(formData.get('password') ?? '')
 
-        if (authenticate(email, password)) {
-            const contas = Array.isArray(dados.usuarios)
-                ? dados.usuarios
-                : [dados.usuario, dados.usuario2].filter(Boolean)
-
-            const conta = contas.find((usuario) => {
-                return (
-                    String(usuario.email ?? '').trim().toLowerCase() === email.trim().toLowerCase() &&
-                    String(usuario.senha ?? '').trim() === password.trim()
-                )
-            })
-
-            if (conta) {
-                localStorage.setItem('usuarioLogadoId', conta.id)
-                window.location.href = "/home"
-                return
-            }
+        try {
+            const session = await backend.login(email, password)
+            localStorage.setItem('still-good-token', session.token)
+            localStorage.setItem('usuarioLogadoId', session.user.id)
+            window.location.href = '/home'
+        } catch (error) {
+            window.alert(error.message)
         }
-
-        console.log('erro login')
     }
 
     return (
