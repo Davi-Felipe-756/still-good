@@ -1,6 +1,6 @@
 import { FaUser, FaLock } from "react-icons/fa";
 import LoginInput from '../LoginInput'
-import { backend } from '../../services/backend'
+import { backend } from '../../services/backend.js'
 import './index.css'
 
 export default function LoginForm() {
